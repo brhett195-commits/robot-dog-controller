@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL dog</title>
+<style>
+:root { color-scheme: dark; --bg:#12151a; --panel:#1b2027; --line:#2f3742; --text:#e8ecf1; --dim:#9aa5b1; --ok:#4cc38a; --warn:#f5b74f; --bad:#ff6b63; --accent:#5aa9ff; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+header { position:sticky; top:0; z-index:2; background:var(--panel); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+#doing { font-size:18px; font-weight:700; flex:1; min-width:240px; }
+.facts { color:var(--dim); font-size:13px; display:flex; gap:14px; flex-wrap:wrap; }
+.facts b { color:var(--text); font-variant-numeric:tabular-nums; }
+button { background:#2a323d; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; }
+button:disabled { opacity:.45; cursor:not-allowed; }
+button.primary { background:#1f5fa8; border-color:#2c74c7; }
+#stop { background:#d32f2f; border:0; color:#fff; font-size:20px; padding:12px 30px; }
+#torque { background:#7a2a2a; border:0; color:#fff; }
+.banner { padding:8px 16px; font-weight:600; }
+.bad { background:#4a1714; color:#ffd2cf; } .warn { background:#43340f; color:#ffe4ae; }
+main { padding:16px; max-width:1100px; margin:0 auto; display:grid; gap:16px; }
+section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+h2 { font-size:16px; margin:0 0 8px; }
+.dim { color:var(--dim); } .num { font-variant-numeric:tabular-nums; }
+.row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+ul.blk { margin:4px 0; padding-left:20px; color:var(--warn); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--bad); font-weight:600; }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+th, td { text-align:left; padding:3px 8px 3px 0; border-bottom:1px solid #252b34; }
+th { color:var(--dim); font-weight:500; }
+.pad { display:inline-grid; grid-template-columns:repeat(3,64px); gap:6px; user-select:none; }
+.pad button { height:54px; font-size:18px; }
+.pad button.down, #runBtn.down { background:var(--accent); color:#06121f; }
+.hidden { display:none !important; }
+#policies { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; }
+label.pol { display:block; padding:8px; border:1px solid #252b34; border-radius:6px; }
+label.pol.sel { border-color:var(--ok); }
+select { background:#222831; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; font:inherit; max-width:100%; }
+.scroll { overflow-x:auto; }
+/* servo 180° fine tuning popup */
+dialog#tune { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:0; width:min(980px, calc(100vw - 32px)); max-height:calc(100vh - 32px); }
+dialog#tune::backdrop { background:rgba(0,0,0,.6); }
+#tune .top { position:sticky; top:0; background:var(--panel); padding:14px 16px 10px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:center; flex-wrap:wrap; z-index:1; }
+#tune .top h2 { margin:0; flex:1; min-width:200px; }
+#tune .body { padding:12px 16px 16px; }
+#tune .legs { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+@media (max-width: 720px) { #tune .legs { grid-template-columns:1fr; } }
+#tune .leg { border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+#tune .leg h3 { margin:0 0 6px; font-size:15px; }
+#tune .joint { border-top:1px solid var(--line); padding:8px 0; }
+#tune .joint:first-of-type { border-top:none; }
+#tune .jname { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+#tune .jname b { font-size:14px; }
+#tune .deg { font-variant-numeric:tabular-nums; font-size:18px; font-weight:700; }
+#tune .off { font-variant-numeric:tabular-nums; font-size:12px; }
+#tune .btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+#tune .btns button { padding:5px 9px; font-size:13px; }
+#tune .btns button.primary { margin-left:auto; }
+#tune .joint { padding:6px 0; }
+#tune .tnote { margin:0 0 10px; padding:8px 10px; border-radius:6px; background:rgba(245,183,79,.12); color:var(--warn); }
+#tune .tnote.hidden { display:none; }
+#qr { display:flex; align-items:center; gap:8px; margin-left:auto; cursor:zoom-in; text-decoration:none; color:inherit; font-size:12px; line-height:1.3; }
+#qr.hidden { display:none; }
+#qrimg { background:#fff; padding:4px; border-radius:6px; line-height:0; }
+#qrimg svg { width:76px; height:76px; display:block; transition:width .15s, height .15s; }
+#qr.big { cursor:zoom-out; }
+#qr.big #qrimg svg { width:240px; height:240px; }
+#qrtext b { display:block; }
+</style>
+</head>
+<body>
+<header>
+  <div id="doing">Connecting…</div>
+  <div class="facts">
+    <span>Ticks/s <b id="hz">–</b></span><span>Late <b id="late">–</b></span><span>Worst <b id="worst">–</b> ms</span>
+    <span>Bus read <b id="bus">–</b> ms</span><span>Tilt <b id="tilt">–</b>°</span><span>Battery <b id="volts">–</b> V</span>
+  </div>
+  <button id="stop">STOP <small>(Esc)</small></button>
+  <button id="torque">Torque off</button>
+  <button id="tuneOpen" title="Fine-tune each servo's 180° (middle), leg by leg">Servo 180° tuning</button>
+  <a href="/remote" style="color:var(--accent);font-size:13px">Phone remote</a>
+  <a id="qr" class="hidden" title="Scan with the iPhone's camera (same Wi-Fi) for the phone remote. Click to make it bigger.">
+    <span id="qrimg"></span><span id="qrtext"></span>
+  </a>
+</header>
+<div id="offline" class="banner bad hidden">No connection to the phone. Same Wi-Fi? Or run <code>adb forward tcp:8081 tcp:8081</code> and open http://localhost:8081.</div>
+<div id="why" class="banner bad hidden"></div>
+<div id="note" class="banner warn hidden"></div>
+<div id="warnings"></div>
+<main>
+  <section>
+    <h2>Policy</h2>
+    <div id="policies"></div>
+    <p class="dim">Only a policy that passes its golden test can power the legs. Switch while stopped.</p>
+  </section>
+
+  <section>
+    <h2>Drive</h2>
+    <div class="row">
+      <button class="primary" id="center">1. Go to 180°</button>
+      <button class="primary" id="stand">2. Go to stand</button>
+      <button class="primary" id="start">3. Start walking</button>
+      <button id="sit" title="The stand pose lowered 25°">Crouch</button>
+      <button id="presetSit" title="Every leg folded, hips splayed">Sit</button>
+      <button id="presetHind" title="From the stand pose: up onto the hind legs, lying on the tibias, then a few kicks. Press again up there to kick again">Stand on hind legs</button>
+      <button id="stop2">Stop</button>
+      <button id="torque2">Torque off</button>
+    </div>
+    <p class="dim">Go to stand moves at 40°/s. Start walking goes to the stand pose first if it isn't there.</p>
+    <ul class="blk" id="blockers"></ul>
+    <div class="row" style="gap:24px;align-items:flex-start">
+      <div class="pad">
+        <button data-k="Q">Q<br><small>turn L</small></button><button data-k="W">W</button><button data-k="E">E<br><small>turn R</small></button>
+        <button data-k="A">A</button><button data-k="S">S</button><button data-k="D">D</button>
+      </div>
+      <div class="num">
+        <div>Keys held: <b id="keys">–</b></div>
+        <div>Command (fwd, left, turn): <b id="cmd">–</b></div>
+        <div>Reference follows: <b id="raw">–</b></div>
+        <div id="silent" class="fail hidden">No command from the page for 0.5 s: command zero, standing in place.</div>
+      </div>
+      <div id="runbox" class="hidden num">
+        <label>Walk speed for W: <b id="walkSpeedVal">0.15</b> m/s<br>
+          <input type="range" id="walkSpeed" min="0.05" max="0.35" step="0.01" value="0.15" style="width:220px"></label>
+        <div class="dim">S backs up at the same speed (at most <span id="backTop">–</span> m/s). A D Q E: the top speeds.</div>
+        <div style="margin:8px 0"><button id="runBtn" style="padding:10px 28px">Run</button>
+          <span class="dim">hold, or Shift + W: <span id="runTop">–</span> m/s; let go and it brakes by itself</span></div>
+        <div>Asked: <b id="askedX">–</b> m/s · reference: <b id="refX">–</b> m/s · gait: <b id="gait">–</b></div>
+        <div id="easing" class="fail hidden"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Servos</h2>
+    <div class="dim" id="boards"></div>
+    <div class="row"><button id="rescan">Look for servos again</button>
+      <label><input type="checkbox" id="syncRead"> Read with one sync read per board (instr 82) instead of one read per servo</label></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Id</th><th>Joint</th><th>Board</th><th>Servo °</th><th>Joint °</th><th>Stand °</th><th>Target °</th><th>Load %</th><th title="sign(k) × load %: what the balance policy reads">Load % (joint)</th><th title="over the last 5 s">Failed reads</th><th title="Return Delay Time, read back from the servo (address 7)">Reply delay</th><th>°C</th><th>V</th><th>mA</th><th>Last answer</th></tr></thead>
+      <tbody id="servoRows"></tbody>
+    </table></div>
+  </section>
+
+  <section id="balanceBox" class="hidden">
+    <h2>Balance policy</h2>
+    <div class="num">Memory emptied <b id="memResets">0</b> times since the app started (at every Start; never while it drives).</div>
+    <h3 style="margin-top:12px">Load sign check <span id="signState" class="dim"></span></h3>
+    <p class="dim">Torque on, the dog held in the air at the stand pose (Go to stand). Push one joint by hand toward + (its Joint ° grows), then toward −.
+      Pushed toward +, its load in the joint's sign must go negative (the servo pushes back); toward −, positive. Do all 12.</p>
+    <div class="scroll"><table><thead><tr><th>Joint</th><th>Pushed +</th><th>Pushed −</th></tr></thead><tbody id="signRows"></tbody></table></div>
+    <div class="row"><button id="signReset">Start the check over</button></div>
+  </section>
+
+  <section>
+    <h2>Servo midpoints (180°)</h2>
+    <p class="dim">Fine-tune where each servo's 180° is, leg by leg (front left leg tibia, ...): nudge it, or turn its torque off and set it by hand, then <b>Set 180° here</b>.</p>
+    <div class="row"><button class="primary" id="tuneOpen2">Open servo 180° tuning</button></div>
+  </section>
+
+  <section>
+    <h2>IMU check <span class="dim">(dog held by hand, before the first walk)</span></h2>
+    <table><tbody>
+      <tr><td>Level</td><td class="dim">gravity (0, 0, −1), acc (0, 0, +1)</td><td id="cLevel"></td></tr>
+      <tr><td>Nose down about 20°</td><td class="dim">gravity x about +0.34</td><td id="cNose"></td></tr>
+      <tr><td>Left side down about 20°</td><td class="dim">gravity y about +0.34</td><td id="cLeft"></td></tr>
+    </tbody></table>
+    <p class="num">gravity <b id="g"></b> · acc <b id="a"></b> · gyro <b id="w"></b> rad/s · nose down <b id="nose"></b>° · left down <b id="leftd"></b>° · age <b id="age"></b> ms</p>
+    <p class="dim num" id="sensorRates"></p>
+    <div class="row"><button id="checkReset">Clear the ticks</button></div>
+    <h2 style="margin-top:12px">Mounting</h2>
+    <div class="row"><select id="preset"></select></div>
+    <div class="row dim">or: the dog's front is the phone's <select id="front"></select> and its left is the phone's <select id="left"></select></div>
+    <div class="row dim">so the dog's up is the phone's <b id="upAxis">–</b></div>
+    <p class="dim">Picking one applies it and saves it on the phone. Phone axes: x to the right of the screen, y to its top, z out of the screen. Changing it clears the ticks.</p>
+  </section>
+
+  <section>
+    <h2>Leg table <span class="dim" id="setupState"></span></h2>
+    <p class="dim">The same table as the servo page on the Mac: which servo each joint is, whether it's reversed, and the joint's angle at servo 180°. It makes servos.json on the phone. After saving, Go to stand and check every leg by eye: hips straight, thighs back, shins forward. A joint that goes the wrong way: tick or untick its Reverse box.</p>
+    <div class="scroll"><table id="legTable"></table></div>
+    <div class="row">Joint at servo 180°: hip <input type="number" id="z0" style="width:70px"> upper <input type="number" id="z1" style="width:70px"> knee <input type="number" id="z2" style="width:70px"> °</div>
+    <div class="row"><button class="primary" id="setupSave">Save leg table</button></div>
+  </section>
+</main>
+<script>
+// A phone's small touch screen gets the remote (the driving controls, sized for it); /?full keeps this page.
+if (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600 && !/[?&]full\b/.test(location.search)) location.replace("/remote");
+const $ = id => document.getElementById(id);
+let ws, last = null;
+const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => $("offline").classList.add("hidden");
+  ws.onmessage = e => { last = JSON.parse(e.data); render(last); };
+  ws.onclose = () => { $("offline").classList.remove("hidden"); setTimeout(connect, 1000); };
+  ws.onerror = () => ws.close();
+}
+connect();
+const n = (v, d = 2) => v == null ? "–" : (+v).toFixed(d);
+const v3 = (a, d = 2) => a ? "(" + a.map(x => n(x, d)).join(", ") + ")" : "–";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const AXES = [[2, "top (+y)"], [-2, "bottom (−y)"], [1, "right (+x)"], [-1, "left (−x)"], [3, "screen (+z)"], [-3, "back (−z)"]];
+for (const id of ["front", "left"]) $(id).innerHTML = AXES.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+let presetsDrawn = false;
+
+function render(s) {
+  $("doing").textContent = s.doing;
+  $("hz").textContent = n(s.loop.hz, 1); $("late").textContent = s.loop.late; $("worst").textContent = n(s.loop.worstMs, 1);
+  $("bus").textContent = n(s.loop.busMs, 1) + " (worst " + n(s.loop.busWorstMs, 1) + ")";
+  $("tilt").textContent = n(s.imu.tilt, 0); $("volts").textContent = n(s.batteryV, 1);
+  $("why").classList.toggle("hidden", !s.stopReason); $("why").textContent = "Why it stopped: " + s.stopReason;
+  $("note").classList.toggle("hidden", !s.note); $("note").textContent = s.note;
+  $("warnings").innerHTML = s.warnings.map(w => `<div class="banner warn">${esc(w)}</div>`).join("");
+  $("policies").innerHTML = s.policies.map(p => `<label class="pol${p.selected ? " sel" : ""}"><input type="radio" name="pol" value="${esc(p.name)}" ${p.selected ? "checked" : ""} ${s.canSwitch ? "" : "disabled"}>
+    <b>${esc(p.title || p.name)}</b> <span class="dim">(${esc(p.name)})</span><br> <span class="${p.golden === "pass" ? "pass" : p.golden === "running" ? "dim" : "fail"}">golden test ${esc(p.goldenText)}</span>
+    ${p.pageNotes ? `<div>${p.pageNotes.split("\n").map(esc).join("<br>")}</div>` : ""}
+    <div class="dim">${esc(p.notes)}${p.controller ? " · " + esc(p.controller) : ""}</div>
+    ${p.servoProblem ? `<div class="fail">${esc(p.servoProblem)}</div>` : ""}</label>`).join("") || "<p class=fail>No policies in assets/policies/.</p>";
+  const running = s.mode === "RUNNING";
+  $("stand").disabled = s.standBlockers.length > 0 || running;
+  $("center").disabled = running || s.missing.length === 12;
+  $("sit").disabled = s.standBlockers.length > 0 || running;
+  $("presetSit").disabled = $("presetHind").disabled = s.standBlockers.length > 0 || running;
+  $("start").disabled = s.startBlockers.length > 0;
+  const blk = running ? [] : s.startBlockers;
+  $("blockers").innerHTML = blk.map(b => `<li>${esc(b)}</li>`).join("");
+  const sel = s.policies.find(p => p.selected), run = sel && sel.run;
+  $("runbox").classList.toggle("hidden", !run);
+  if (run) {
+    if (+$("walkSpeed").max !== run.forward) $("walkSpeed").max = run.forward;
+    $("runTop").textContent = n(run.forward, 2); $("backTop").textContent = n(run.backward, 2);
+    const rx = s.raw[0], ax = s.asked ? s.asked[0] : s.command[0];
+    $("askedX").textContent = n(ax, 2); $("refX").textContent = n(rx, 2);
+    $("gait").textContent = Math.abs(rx) < 1e-9 ? "standing" : Math.abs(rx) <= 0.15 ? "walk" : Math.abs(rx) <= 0.28 ? "trot" : "run";
+    $("easing").classList.toggle("hidden", !(s.ease < 1)); $("easing").textContent = s.ease < 1 ? `easing off: tipping (${Math.round(s.ease * 100)} % of the asked speed)` : "";
+  }
+  runPkg = !!run;
+  $("keys").textContent = s.keys || "none"; $("cmd").textContent = v3(s.command, 0); $("raw").textContent = v3(s.raw, 3);
+  $("silent").classList.toggle("hidden", !(running && s.silent));
+  $("boards").textContent = Object.entries(s.boards).map(([b, ids]) => `${b}: servos ${ids.join(", ") || "none"}`).join(" · ")
+    + (Object.keys(s.boards).length ? "" : "No board open.") + (s.missing.length ? ` · not found: ${s.missing.join(", ")}` : " · all 12 found") + (s.scanning ? " · looking…" : "");
+  $("syncRead").checked = s.loop.syncRead;
+  const bal = s.balance;
+  $("balanceBox").classList.toggle("hidden", !bal);
+  if (bal) {
+    $("memResets").textContent = bal.memoryResets;
+    const cell = (ok, load) => ok == null ? '<td class="dim">not yet</td>' : `<td class="${ok ? "pass" : "fail"}">${ok ? "right way" : "WRONG way"} (${n(load, 1)} %)</td>`;
+    $("signRows").innerHTML = bal.check.map(c => `<tr class="num"><td>${esc(c.joint)}</td>${cell(c.plus, c.plusLoad)}${cell(c.minus, c.minusLoad)}</tr>`).join("");
+    const done = bal.check.filter(c => c.plus === true && c.minus === true).length;
+    $("signState").textContent = bal.allPassed ? "— passed, all 12 joints" : `— ${done} of 12 joints passed`;
+  }
+  $("servoRows").innerHTML = s.servos.map(v => `<tr class="num"><td>${v.id}</td><td>${esc(v.joint)}</td><td>${esc(v.board)}</td>
+    <td>${n(v.servoDeg, 1)}</td><td>${n(v.jointDeg, 1)}</td><td>${n(v.standDeg, 1)}</td><td>${n(v.targetDeg, 1)}</td>
+    <td>${n(v.load, 1)}</td><td>${n(v.loadJoint, 1)}</td><td class="${v.failedPct > 5 ? "fail" : ""}">${v.failedPct == null ? "–" : n(v.failedPct, 1) + " %"}</td>
+    <td>${v.returnDelayUs < 0 ? "–" : v.returnDelayUs + " µs"}</td><td class="${v.temp > 70 ? "fail" : ""}">${v.temp < 0 ? "–" : v.temp}</td><td class="${v.volts != null && v.volts < 9.9 ? "fail" : ""}">${n(v.volts, 1)}</td>
+    <td>${n(v.current, 0)}</td><td class="${v.answered ? "" : "fail"}">${v.ageMs < 0 ? "never" : n(v.ageMs, 0) + " ms"}${v.error ? " err 0x" + v.error.toString(16) : ""}</td></tr>`).join("");
+  const tick = (ok, opp, oppText) => ok ? '<span class="pass">✓</span>' : opp ? `<span class="fail">opposite sign seen: ${oppText}</span>` : '<span class="dim">waiting</span>';
+  $("cLevel").innerHTML = tick(s.check.level);
+  $("cNose").innerHTML = tick(s.check.nose, s.check.noseOpposite, "if that was nose down, the mounting is wrong");
+  $("cLeft").innerHTML = tick(s.check.left, s.check.leftOpposite, "if that was left side down, the mounting is wrong");
+  $("g").textContent = v3(s.imu.gravity); $("a").textContent = v3(s.imu.acc); $("w").textContent = v3(s.imu.gyro);
+  $("nose").textContent = n(s.imu.noseDown, 0); $("leftd").textContent = n(s.imu.leftDown, 0); $("age").textContent = n(s.imu.ageMs, 0);
+  $("sensorRates").textContent = [["gyro", s.imu.gyroSensor], ["gravity", s.imu.gravitySensor], ["accelerometer", s.imu.accelSensor]]
+    .map(([k, i]) => `${k}: ${i.present ? n(i.hz, 0) + " Hz" : "MISSING"}`).join(" · ");
+  if (window.drawTune) window.drawTune(s);
+  if (!setupDrawn && s.servoSetup) drawSetup(s.servoSetup);
+  $("setupState").textContent = s.servoSetupSaved ? "(saved on the phone)" : "(the servo page's defaults, not saved yet)";
+  if (!presetsDrawn) {
+    $("preset").innerHTML = s.presets.map((p, i) => `<option value="${i}">${esc(p.label)}</option>`).join("") + '<option value="">Other (set below)</option>';
+    presetsDrawn = true;
+  }
+  const pi = s.presets.findIndex(p => p.front === s.mount.front && p.left === s.mount.left);
+  // Follow the phone only while nobody is choosing: a choice is sent at once, and stays shown until the phone has it.
+  if (!mountPending || (s.mount.front === mountPending.front && s.mount.left === mountPending.left)) {
+    mountPending = null;
+    $("preset").value = pi >= 0 ? pi : "";
+    $("front").value = s.mount.front; $("left").value = s.mount.left;
+  }
+  drawUp();
+}
+
+$("policies").addEventListener("change", e => { if (e.target.name === "pol") send({ t: "select", name: e.target.value }); });
+const stop = () => send({ t: "stop" });
+$("stop").onclick = stop; $("stop2").onclick = stop;
+$("torque").onclick = $("torque2").onclick = () => send({ t: "torque_off" });
+$("stand").onclick = () => send({ t: "stand" });
+$("start").onclick = () => send({ t: "start" });
+$("center").onclick = () => send({ t: "center" });
+$("sit").onclick = () => send({ t: "sit" });
+$("presetSit").onclick = () => send({ t: "preset", name: "sit" });
+$("presetHind").onclick = () => send({ t: "preset", name: "hind" });
+$("rescan").onclick = () => send({ t: "rescan" });
+$("syncRead").onchange = e => send({ t: "sync_read", on: e.target.checked });
+$("checkReset").onclick = () => send({ t: "check_reset" });
+$("signReset").onclick = () => send({ t: "load_sign_reset" });
+let mountPending = null, setupDrawn = false;
+const sendMount = (front, left) => { mountPending = { front, left }; send({ t: "mount", front, left }); setTimeout(() => { mountPending = null; }, 2000); };
+$("preset").onchange = () => { const p = last.presets[+$("preset").value]; if (p) sendMount(p.front, p.left); };
+// The front and the left must be different phone axes. Changing one onto the other's axis swaps the other to the
+// axis just left, so every orientation is two picks away instead of the phone refusing the in-between pair.
+const axisVec = a => [0, 0, 0].map((_, i) => i === Math.abs(a) - 1 ? Math.sign(a) : 0);
+const upOf = (f, l) => { const x = axisVec(f), y = axisVec(l); const z = [x[1]*y[2]-x[2]*y[1], x[2]*y[0]-x[0]*y[2], x[0]*y[1]-x[1]*y[0]];
+  const i = z.findIndex(v => v !== 0); return i < 0 ? 0 : (i + 1) * z[i]; };
+const drawUp = () => { const u = upOf(+$("front").value, +$("left").value), a = AXES.find(([v]) => v === u); $("upAxis").textContent = a ? a[1] : "–"; };
+const pickAxis = (changed, other) => {
+  const prev = last && last.mount ? last.mount[changed] : null;
+  if (Math.abs(+$(changed).value) === Math.abs(+$(other).value) && prev != null) $(other).value = prev;
+  drawUp(); sendMount(+$("front").value, +$("left").value);
+};
+$("front").onchange = () => pickAxis("front", "left");
+$("left").onchange = () => pickAxis("left", "front");
+const LEGNAMES = ["Front left", "Front right", "Back left", "Back right"], PARTNAMES = ["Hip (sideways)", "Upper leg", "Knee"];
+function drawSetup(su) {
+  setupDrawn = true;
+  $("legTable").innerHTML = "<tr><th>Leg</th>" + PARTNAMES.map(p => `<th>${p}: servo id · Reverse</th>`).join("") + "</tr>" +
+    LEGNAMES.map((l, li) => `<tr><td>${l}</td>` + PARTNAMES.map((_, pi) =>
+      `<td><input type="number" min="1" max="12" style="width:56px" id="id${li}${pi}" value="${su.ids[li][pi]}"> <label><input type="checkbox" id="fl${li}${pi}" ${su.flip[li][pi] < 0 ? "checked" : ""}> Reverse</label></td>`).join("") + "</tr>").join("");
+  for (let i = 0; i < 3; i++) $("z" + i).value = su.zero[i];
+}
+$("setupSave").onclick = () => send({ t: "servo_setup", setup: {
+  ids: [0, 1, 2, 3].map(li => [0, 1, 2].map(pi => +$(`id${li}${pi}`).value)),
+  flip: [0, 1, 2, 3].map(li => [0, 1, 2].map(pi => $(`fl${li}${pi}`).checked ? -1 : 1)),
+  zero: [0, 1, 2].map(i => +$("z" + i).value) } });
+
+// Keys held = command, released = zero. Sent ten times a second; the phone counts 0.5 s of silence as zero.
+const held = new Set();
+// Walk to run only (hidden otherwise): Run = the Run button held, or Shift + W; the slider is W's speed.
+let runPkg = false, runBtn = false, shift = false;
+const runHeld = () => runPkg && (runBtn || (shift && held.has("W")));
+const sendKeys = () => send({ t: "keys", k: [...held].join(""), run: runHeld(), speed: +$("walkSpeed").value });
+const clearKeys = () => { held.clear(); runBtn = false; shift = false; drawRun(); drawPad(); sendKeys(); };
+const drawRun = () => $("runBtn").classList.toggle("down", runHeld());
+const drawPad = () => document.querySelectorAll(".pad button").forEach(b => b.classList.toggle("down", held.has(b.dataset.k)));
+setInterval(sendKeys, 100);
+addEventListener("blur", clearKeys);
+document.addEventListener("visibilitychange", () => { if (document.hidden) clearKeys(); });
+addEventListener("keydown", e => {
+  if (e.key === "Escape") { stop(); e.preventDefault(); return; }
+  if (e.key === "Shift") { if (!shift) { shift = true; drawRun(); sendKeys(); } return; }
+  if (e.target.tagName === "SELECT" || (e.target.tagName === "INPUT" && e.target.type !== "range")) return;
+  const k = e.key.toUpperCase();
+  if ("WASDQE".includes(k) && k.length === 1) { e.preventDefault(); if (!held.has(k)) { held.add(k); drawRun(); drawPad(); sendKeys(); } }
+});
+addEventListener("keyup", e => {
+  if (e.key === "Shift") { shift = false; drawRun(); sendKeys(); return; }
+  const k = e.key.toUpperCase(); if (held.delete(k)) { drawRun(); drawPad(); sendKeys(); }
+});
+$("runBtn").onpointerdown = e => { e.preventDefault(); runBtn = true; drawRun(); sendKeys(); };
+$("runBtn").onpointerup = $("runBtn").onpointerleave = $("runBtn").onpointercancel = () => { if (runBtn) { runBtn = false; drawRun(); sendKeys(); } };
+$("walkSpeed").oninput = () => { $("walkSpeedVal").textContent = (+$("walkSpeed").value).toFixed(2); sendKeys(); };
+document.querySelectorAll(".pad button").forEach(b => {
+  b.onpointerdown = e => { e.preventDefault(); held.add(b.dataset.k); drawPad(); sendKeys(); };
+  b.onpointerup = b.onpointerleave = () => { if (held.delete(b.dataset.k)) { drawPad(); sendKeys(); } };
+});
+</script>
+<dialog id="tune">
+  <div class="top">
+    <h2>Servo 180° tuning</h2>
+    <span class="dim num" id="tuneMode"></span>
+    <button id="tuneCenter" title="Every servo to 180° at a calm speed (as the Go to 180° button)">All to 180°</button>
+    <button id="tuneStop" style="background:#c62828;border-color:#e53935">STOP</button>
+    <button id="tuneClose">Close</button>
+  </div>
+  <div class="body">
+    <p class="tnote hidden" id="tuneNote"></p>
+    <p class="dim" style="margin-top:0">Only while stopped. <b>Nudge</b> moves that one servo (60°/s). Or <b>Torque off</b>, hold the joint where its middle should be,
+      and <b>Set 180° here</b>: the servo saves it in itself. Afterwards <b>Go to stand</b> to check the leg.</p>
+    <div class="legs" id="tuneLegs"></div>
+    <div id="tuneOther"></div>
+  </div>
+</dialog>
+<script>
+// Servo 180° fine tuning, as a popup: every servo under its leg and part, from the joint each one drives.
+(() => {
+  const LEGS = [["fl", "Front left leg"], ["fr", "Front right leg"], ["rl", "Back left leg"], ["rr", "Back right leg"]];
+  const PARTS = [["hip", "Coxa", "hip, sideways"], ["upper", "Femur", "upper leg"], ["knee", "Tibia", "knee"]];
+  const dlg = document.getElementById("tune");
+  const fmt = (v, d) => v == null || !isFinite(v) ? "–" : (+v).toFixed(d);
+  let built = "";
+  const row = (id, name, sub) => `<div class="joint" data-id="${id}">
+      <div class="jname"><span><b>${name}</b> <span class="dim">${sub}</span></span><span class="dim">servo ${id ?? "–"}</span></div>
+      ${id == null ? '<div class="dim">no servo in the leg table</div>' : `
+      <div class="jname"><span class="deg" id="td${id}">–</span><span class="off dim" id="to${id}"></span></div>
+      <div class="btns">${[-10, -1, 1, 10].map(d => `<button data-nudge="${id}" data-deg="${d}">${d > 0 ? "+" : ""}${d}°</button>`).join("")}
+        <button data-torque="${id}" data-on="0" title="Torque off: move it by hand">Off</button><button data-torque="${id}" data-on="1" title="Torque on">On</button>
+        <button class="primary" data-mid="${id}" data-name="${name.replace(/"/g, "")}">Set 180° here</button></div>`}
+    </div>`;
+  function build(s) {
+    const byJoint = {}; for (const v of s.servos) if (v.joint) byJoint[v.joint] = v;
+    const key = s.servos.map(v => v.id + ":" + v.joint).join(",");
+    if (key === built) return;
+    built = key;
+    document.getElementById("tuneLegs").innerHTML = LEGS.map(([lk, ln]) => `<div class="leg"><h3>${ln}</h3>` +
+      PARTS.map(([pk, pn, sub]) => { const v = byJoint[lk + "_" + pk]; return row(v ? v.id : null, `${ln} ${pn.toLowerCase()}`, sub); }).join("") + "</div>").join("");
+    const other = s.servos.filter(v => !v.joint || !/^(fl|fr|rl|rr)_(hip|upper|knee)$/.test(v.joint));
+    document.getElementById("tuneOther").innerHTML = other.length ? `<div class="leg" style="margin-top:12px"><h3>Not on a leg</h3>` +
+      other.map(v => row(v.id, `Servo ${v.id}`, v.joint || "not in the leg table")).join("") + "</div>" : "";
+  }
+  function draw(s) {
+    if (!s || !dlg.open) return;
+    build(s);
+    for (const v of s.servos) {
+      const d = document.getElementById("td" + v.id), o = document.getElementById("to" + v.id);
+      if (!d) continue;
+      d.textContent = v.answered ? fmt(v.servoDeg, 1) + "°" : "not answering";
+      d.style.color = v.answered ? "" : "var(--bad)";
+      o.textContent = v.answered && v.servoDeg != null ? `${v.servoDeg - 180 >= 0 ? "+" : ""}${fmt(v.servoDeg - 180, 1)}° from 180` : "";
+    }
+    const moving = ["RUNNING", "STANDING", "ANIMATING"].includes(s.mode);
+    document.getElementById("tuneMode").textContent = "mode " + s.mode + (moving ? " — press STOP first" : "");
+    dlg.querySelectorAll(".legs button, #tuneOther button, #tuneCenter").forEach(b => { b.disabled = moving; });
+    const n = document.getElementById("tuneNote");
+    const t = s.note || (s.stopReason ? "Why it stopped: " + s.stopReason : "");
+    n.classList.toggle("hidden", !t); n.textContent = t;
+  }
+  const open = () => { built = ""; dlg.showModal(); draw(last); };
+  document.getElementById("tuneOpen").onclick = open;
+  document.getElementById("tuneOpen2").onclick = open;
+  document.getElementById("tuneClose").onclick = () => dlg.close();
+  document.getElementById("tuneStop").onclick = () => send({ t: "stop" });
+  document.getElementById("tuneCenter").onclick = () => send({ t: "center" });
+  dlg.addEventListener("click", e => {
+    if (e.target === dlg) { dlg.close(); return; } // a click on the dark backdrop
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.nudge) send({ t: "nudge", id: +b.dataset.nudge, deg: +b.dataset.deg });
+    else if (b.dataset.torque) send({ t: "torque_one", id: +b.dataset.torque, on: b.dataset.on === "1" });
+    else if (b.dataset.mid && confirm(`${b.dataset.name} (servo ${b.dataset.mid}): save where it is now as its 180°?`)) send({ t: "set_middle", id: +b.dataset.mid });
+  });
+  window.drawTune = draw;
+})();
+</script>
+<script src="/qrcode.js"></script>
+<script>
+// QR code for the phone remote: the robot phone's Wi-Fi address (this page may be open as localhost through adb).
+// Checked again every 5 s: when the robot phone changes network (e.g. onto the iPhone's hotspot) the code follows.
+(() => {
+  const el = document.getElementById("qr");
+  let shown = "";
+  el.addEventListener("click", () => el.classList.toggle("big"));
+  async function draw() {
+    try {
+      let host = location.host;
+      if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
+        const a = await (await fetch("/addresses", { cache: "no-store" })).json();
+        if (!a.addresses || !a.addresses.length) { el.classList.add("hidden"); shown = ""; return; }
+        host = a.addresses[0] + ":" + a.port;
+      }
+      const url = "http://" + host + "/remote";
+      if (url === shown) return;
+      const q = qrcode(0, "M"); q.addData(url); q.make();
+      document.getElementById("qrimg").innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+      document.getElementById("qrtext").innerHTML = "<b>Scan for the iPhone remote</b>" + url.replace("http://", "");
+      el.classList.remove("hidden");
+      shown = url;
+    } catch (e) { /* phone not reachable right now: keep what is shown, try again */ }
+  }
+  draw();
+  setInterval(draw, 5000);
+})();
+</script>
+</body>
+</html>

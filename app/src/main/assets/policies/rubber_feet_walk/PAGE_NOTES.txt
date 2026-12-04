@@ -1,0 +1,3 @@
+For 1 mm rubber tape on the feet: trained with the feet as 1 mm rubber tape over hard plastic (rubber grip, barely soft; walk assumed a thick, soft rubber cap).
+Trained with the servo timing measured on the real ST3215 leg (16 ms delay, 70 % speed at full load) and on floors from slippery to grippy (grip 0.35-1.0).
+In the simulator: every key within 15 % of the asked speed, no falls in 108 randomized attempts, smoother than walk (less jerk, less foot slip). Same top speeds as walk.

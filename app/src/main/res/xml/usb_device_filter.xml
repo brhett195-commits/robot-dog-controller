@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Waveshare Bus Servo Adapter: WCH CH343, VID 0x1A86, PID 0x55D3 -->
+    <usb-device vendor-id="6790" product-id="21971" />
+</resources>

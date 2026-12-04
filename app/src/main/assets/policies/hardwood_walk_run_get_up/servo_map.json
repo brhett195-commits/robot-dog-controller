@@ -1,0 +1,61 @@
+{
+ "what": "simulated joint angle (deg) -> the servo page's leg angle: angle = slope * joint + offset. Lift: + = out / up; thigh: 0 = straight down, + = forward; shin: 0 = in line with the thigh, + = forward. From the dog's model (mujoco kinematics at the stand pose).",
+ "fit": {
+  "fl": [
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    14.0
+   ],
+   [
+    1,
+    20.6
+   ]
+  ],
+  "fr": [
+   [
+    -1,
+    0
+   ],
+   [
+    1,
+    12.7
+   ],
+   [
+    1,
+    20.6
+   ]
+  ],
+  "rl": [
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    12.7
+   ],
+   [
+    1,
+    20.2
+   ]
+  ],
+  "rr": [
+   [
+    -1,
+    0
+   ],
+   [
+    1,
+    12.7
+   ],
+   [
+    1,
+    20.6
+   ]
+  ]
+ }
+}

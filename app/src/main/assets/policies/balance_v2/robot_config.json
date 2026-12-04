@@ -1,0 +1,329 @@
+{
+ "robot": "Robot dog",
+ "control_hz": 50,
+ "joints": [
+  "fl_hip",
+  "fl_upper",
+  "fl_knee",
+  "rl_hip",
+  "rl_upper",
+  "rl_knee",
+  "fr_hip",
+  "fr_upper",
+  "fr_knee",
+  "rr_hip",
+  "rr_upper",
+  "rr_knee"
+ ],
+ "joint_labels": [
+  "Front Left Leg Hip Sideways",
+  "Front Left Leg Upper Leg Forward/Back",
+  "Front Left Leg Knee",
+  "Rear Left Leg Hip Sideways",
+  "Rear Left Leg Upper Leg Forward/Back",
+  "Rear Left Leg Knee",
+  "Front Right Leg Hip Sideways",
+  "Front Right Leg Upper Leg Forward/Back",
+  "Front Right Leg Knee",
+  "Rear Right Leg Hip Sideways",
+  "Rear Right Leg Upper Leg Forward/Back",
+  "Rear Right Leg Knee"
+ ],
+ "stand_rad": [
+  0.0,
+  -0.916298,
+  0.973021,
+  0.0,
+  -0.916298,
+  0.973021,
+  0.0,
+  -0.916298,
+  0.973021,
+  0.0,
+  -0.916298,
+  0.973021
+ ],
+ "min_rad": [
+  -0.69813,
+  -1.5708,
+  -1.5708,
+  -0.69813,
+  -1.5708,
+  -1.5708,
+  -0.7854,
+  -1.5708,
+  -1.5708,
+  -0.7854,
+  -1.5708,
+  -1.5708
+ ],
+ "max_rad": [
+  0.7854,
+  1.5708,
+  1.5708,
+  0.7854,
+  1.5708,
+  1.5708,
+  0.69813,
+  1.5708,
+  1.5708,
+  0.69813,
+  1.5708,
+  1.5708
+ ],
+ "action_scale": [
+  0.15,
+  0.15,
+  0.15,
+  0.15,
+  0.15,
+  0.15,
+  0.15,
+  0.15,
+  0.15,
+  0.15,
+  0.15,
+  0.15
+ ],
+ "dead_zone": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "command_ramp": [
+  null,
+  null,
+  null
+ ],
+ "stand_freeze": false,
+ "memory": null,
+ "heading_hold_gain": 0.0,
+ "heading_hold_max": 0.3,
+ "filter_alpha": 0.79212,
+ "filter_hz": 12.5,
+ "lead_s": 0.04,
+ "command_alpha": 0.064493,
+ "command_smooth_s": 0.3,
+ "joint_speed_scale": 0.1,
+ "gait_hz": 2.0,
+ "gait_hz_by_speed": true,
+ "run": {
+  "accel_m_s2": {
+   "up": [
+    0.6,
+    0.35
+   ],
+   "down": [
+    0.8,
+    0.45
+   ]
+  },
+  "ease": {
+   "tilt_deg": 15.0,
+   "rate_rad_s": 3.0,
+   "min": 0.5,
+   "down_s": 0.3,
+   "up_s": 1.5,
+   "hold_s": 0.5
+  },
+  "target_obs": true,
+  "how": "accel_m_s2: [standing, at the top forward speed] (blended by |forward| / top), up = speeding up, down = braking (the reference's forward command changes at most that x dt a tick); ease: tilted past tilt_deg or roll / pitch rate past rate_rad_s -> the asked forward / sideways speed eases to min x over down_s, stays hold_s after the last tipping reading, back to 1 over up_s; target_obs: clip(asked / max(top_plus, top_minus), -1.5, 1.5) is the last 3 inputs"
+ },
+ "top_speeds": {
+  "forward_m_s": 0.35,
+  "backward_m_s": 0.26,
+  "sideways_m_s": 0.17,
+  "turn_rad_s": 1.0472
+ },
+ "imu_frame": "the IMU's own axes, where Build mounted it",
+ "joint_feedback": "measured angles and speeds from the servos, about 20 ms old",
+ "servo_model": {
+  "model": "st3215_hs",
+  "armature": 0.006,
+  "kd": 0.5,
+  "source": "datasheet + estimates scaled from Open Duck's STS3215 fit; run the motor identification to replace them"
+ },
+ "observation": [
+  "gravity (3)",
+  "gyro rad/s (3)",
+  "accelerometer g (3)",
+  "joint angles - stand (J)",
+  "joint speeds x 0.1 (J)",
+  "last action (J)",
+  "command as the motion does it: forward, sideways, turn (3)",
+  "zeros (3)",
+  "sin, cos of the gait phase (2)",
+  "smoothed command (3)",
+  "the action before (J)",
+  "the action before that (J)",
+  "reference joint angles - stand (J)",
+  "reference feet down (F)",
+  "servo load: register / 1000 in the joint's sign, held on a failed read (J)",
+  "servo load missing flags: 1 = this tick's read failed (J)",
+  "the asked (target) command / the top speeds (3)"
+ ],
+ "balance": {
+  "what": "walk + run + balance in one recurrent policy (balance_controller.py): the walk-to-run loop + the policy's memory + servo load inputs",
+  "policy": {
+   "inputs": 123,
+   "outputs": 12,
+   "hidden_shape": [
+    2,
+    1,
+    128
+   ],
+   "onnx_inputs": [
+    "obs",
+    "h"
+   ],
+   "onnx_outputs": [
+    "actions",
+    "h_out"
+   ],
+   "normalizer": "inside the model: (x - mean) / (sqrt(var) + 0.01), clamped to -10 .. 10: feed raw numbers",
+   "memory": "h starts at zeros; feed h_out back as the next tick's h; zero it on Start, after a fall, after it was picked up and put down, after a get-up (balance_controller.Controller.reset_memory)",
+   "from": {
+    "teacher": "robot_dog_balance_v2_walk_run_balance_20261117-140313",
+    "file": "best.pt",
+    "teacher_inputs": 165
+   }
+  },
+  "layout": [
+   [
+    "base",
+    51
+   ],
+   [
+    "phase",
+    2
+   ],
+   [
+    "duck",
+    43
+   ],
+   [
+    "servo_load",
+    24
+   ],
+   [
+    "run_target",
+    3
+   ]
+  ],
+  "layout_offsets": {
+   "base": [
+    0,
+    51
+   ],
+   "phase": [
+    51,
+    53
+   ],
+   "duck": [
+    53,
+    96
+   ],
+   "servo_load": [
+    96,
+    120
+   ],
+   "run_target": [
+    120,
+    123
+   ]
+  },
+  "servo_load": {
+   "register": {
+    "address": 60,
+    "address_hex": "0x3C",
+    "bytes": 2,
+    "byte_order": "little endian (low byte at 60, high at 61)",
+    "magnitude_bits": "0-9 (0 .. 1000 = 0 .. 100 % of full PWM duty, 0.1 % a unit)",
+    "direction_bit": 10,
+    "what": "the PWM duty the servo drives its motor with (not a torque sensor): ~ torque / stall torque + speed / no-load speed"
+   },
+   "input": "load_sign[j] * signed(raw) / 1000, signed = magnitude, negated when bit 10 is set",
+   "load_sign": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    -1,
+    -1,
+    1,
+    -1,
+    -1
+   ],
+   "load_sign_source": "Build -> Joints & servos -> servo setup (robot.json calibration 'direction')",
+   "load_sign_on_the_robot": "use the sign of the same mapping that turns the servo's position into the joint angle (RLdog: sign(k) of servos.json); in the joint's sign, a joint pushed toward + by hand reads negative (the servo pushes back)",
+   "flags": true,
+   "missing": "a read that fails this tick (no reply by the deadline, bad checksum, implausible reply): the input keeps the last good value, that joint's flag = 1; a good read: the new value, flag 0. Before any good read: 0 with flag 1",
+   "trained_timing": {
+    "buses": 2,
+    "bus_of_joint": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "read_slot_on_bus": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "delay_ms": 3.0,
+    "per_servo_ms": 1.0,
+    "age_ms": "a servo's reading is delay_ms + (servos on its bus - 1 - its slot) x per_servo_ms old when the policy gets it, x U(0.3, 2.5) per attempt in training: read every servo once per tick, as late as the budget allows, then run the policy at once"
+   },
+   "trained_noise": {
+    "noise_pct": 1.5,
+    "bias_pct": 1.0,
+    "gain": [
+     0.92,
+     1.08
+    ],
+    "missing_pct": 1.0,
+    "burst_pct": 0.2,
+    "randomize": {
+     "noise": [
+      0.5,
+      2.0
+     ],
+     "delay": [
+      0.3,
+      2.5
+     ],
+     "missing_pct": [
+      0.0,
+      4.0
+     ]
+    }
+   }
+  },
+  "onnx_check": {
+   "steps": 500,
+   "action_max_diff": 1.1920928955078125e-06,
+   "hidden_max_diff": 1.430511474609375e-06
+  }
+ }
+}

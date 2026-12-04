@@ -1,0 +1,2 @@
+Walks and runs on carpet (up to 0.35 m/s, higher steps; hold Run for the top speed) and gets back up by itself after a fall (in the simulator: side, back or belly, every start within 10 s, median 2.9 s). Only run in the simulator so far; it may turn quicker than asked.
+Fallen = tilted past 55°; up = under 20° for 0.65 s (the phone's IMU only). While down: command zero, the tip-over cut-off is off, joints may go to their full range. Down 10 s without getting up: torque off.

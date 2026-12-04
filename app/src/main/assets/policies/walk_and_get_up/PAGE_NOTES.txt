@@ -1,0 +1,2 @@
+Gets back up by itself after a fall (side, back or belly; in the simulator 100 % within 10 s, median 2.9 s), then walks on. Walks like "Walk" (the same Session 1 walker underneath).
+Fallen = tilted past 55°; up = under 20° for 0.65 s (the phone's IMU only). While down: command zero, the tip-over cut-off is off, joints may go to their full range. Down 10 s without getting up: torque off.

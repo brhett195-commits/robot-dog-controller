@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">RL dog</string>
+    <string name="notification_channel">Robot control</string>
+    <string name="notification_text">Control loop running. Page on port %1$d.</string>
+</resources>

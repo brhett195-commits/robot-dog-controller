@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RL dog">
+<meta name="theme-color" content="#12151a">
+<title>RL dog remote</title>
+<style>
+:root { color-scheme: dark; --bg:#12151a; --panel:#1b2027; --line:#2f3742; --text:#e8ecf1; --dim:#9aa5b1; --ok:#4cc38a; --warn:#f5b74f; --bad:#ff6b63; --accent:#5aa9ff;
+  --key: min(29vw, 112px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  -webkit-text-size-adjust:100%; overscroll-behavior:none; }
+body { padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+button { background:#2a323d; color:var(--text); border:1px solid var(--line); border-radius:12px; font:inherit; font-weight:650;
+  padding:12px 8px; touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+button:disabled { opacity:.4; }
+button.primary { background:#1f5fa8; border-color:#2c74c7; }
+.dim { color:var(--dim); } .num { font-variant-numeric:tabular-nums; }
+.pass { color:var(--ok); } .fail { color:var(--bad); }
+.hidden { display:none !important; }
+
+.top { display:flex; gap:8px; align-items:stretch; }
+#stop { flex:1; background:#d32f2f; border:0; color:#fff; font-size:22px; font-weight:800; letter-spacing:.04em; padding:14px 8px; }
+#torque { background:#7a2a2a; border:0; color:#fff; width:30%; font-size:14px; }
+#doing { font-weight:700; margin:8px 0 2px; min-height:2.6em; }
+.facts { display:flex; gap:12px; font-size:13px; color:var(--dim); flex-wrap:wrap; }
+.facts b { color:var(--text); }
+.banner { border-radius:10px; padding:7px 10px; margin-top:6px; font-size:13px; font-weight:600; }
+.bad { background:#4a1714; color:#ffd2cf; } .warn { background:#43340f; color:#ffe4ae; }
+
+select { width:100%; background:#222831; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px; font:inherit; margin-top:8px; }
+#golden { font-size:12px; margin-top:3px; }
+.actions { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:10px; }
+.actions button { font-size:14px; min-height:48px; }
+#blockers { font-size:12px; color:var(--warn); margin:6px 0 0; padding-left:18px; }
+
+.drive { margin-top:12px; display:flex; flex-direction:column; align-items:center; gap:10px; }
+.pad { display:grid; grid-template-columns:repeat(3, var(--key)); grid-auto-rows:var(--key); gap:10px; touch-action:none; }
+.pad button { font-size:26px; border-radius:18px; touch-action:none; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.1; }
+.pad button small { font-size:11px; font-weight:500; color:var(--dim); }
+.pad button.down, #runBtn.down { background:var(--accent); color:#06121f; border-color:var(--accent); }
+.pad button.down small { color:#06121f; }
+#runbox { width:100%; max-width:calc(3 * var(--key) + 20px); }
+#runBtn { width:100%; min-height:62px; font-size:22px; touch-action:none; border-radius:18px; }
+.speed { display:flex; align-items:center; gap:10px; margin-top:10px; font-size:14px; }
+.speed input { flex:1; height:34px; accent-color:var(--accent); }
+.readout { font-size:13px; margin-top:6px; text-align:center; }
+.foot { margin-top:14px; font-size:12px; text-align:center; }
+.foot a { color:var(--accent); }
+
+/* landscape: the pad on one side, everything else on the other */
+@media (orientation: landscape) and (max-height: 560px) {
+  :root { --key: min(22vh, 92px); }
+  .wrap { display:grid; grid-template-columns: 1fr auto; gap:14px; align-items:start; }
+  .drive { margin-top:0; }
+  #doing { min-height:0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <div class="top">
+      <button id="stop">STOP</button>
+      <button id="torque">Torque off</button>
+    </div>
+    <div id="doing">Connecting…</div>
+    <div class="facts num"><span>Battery <b id="volts">–</b> V</span><span>Tilt <b id="tilt">–</b>°</span><span>Keys <b id="keys">–</b></span></div>
+    <div id="offline" class="banner bad hidden">No connection to the robot's phone. Same Wi-Fi as it? This page is at http://(the address on the robot's phone):8081/remote</div>
+    <div id="why" class="banner bad hidden"></div>
+    <div id="note" class="banner warn hidden"></div>
+    <div id="silent" class="banner warn hidden">No command for 0.5 s: standing in place.</div>
+    <div id="warnings"></div>
+
+    <select id="policy" aria-label="Policy"></select>
+    <div id="golden" class="dim"></div>
+    <div class="actions">
+      <button class="primary" id="stand">Stand</button>
+      <button class="primary" id="start">Start</button>
+      <button id="sit">Crouch</button>
+      <button id="presetSit">Sit</button>
+      <button id="presetHind">Hind legs</button>
+      <button id="center">Go to 180°</button>
+    </div>
+    <ul id="blockers"></ul>
+  </div>
+
+  <div class="drive">
+    <div class="pad">
+      <button data-k="Q">Q<small>turn L</small></button><button data-k="W">W<small>forward</small></button><button data-k="E">E<small>turn R</small></button>
+      <button data-k="A">A<small>left</small></button><button data-k="S">S<small>back</small></button><button data-k="D">D<small>right</small></button>
+    </div>
+    <div id="runbox" class="hidden">
+      <button id="runBtn">Run <span class="dim num" id="runTop"></span></button>
+      <label class="speed"><span>W speed</span><input type="range" id="walkSpeed" min="0.05" max="0.35" step="0.01" value="0.15"><b class="num" id="walkSpeedVal">0.15</b></label>
+      <div class="readout num">asked <b id="askedX">–</b> · reference <b id="refX">–</b> m/s · <b id="gait">–</b></div>
+      <div id="easing" class="readout fail hidden"></div>
+    </div>
+    <div class="readout dim num">command <span id="cmd">–</span></div>
+  </div>
+</div>
+<div class="foot dim">Hold a key to drive; let go and it stops. <a href="/?full">Full page</a></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const n = (v, d = 2) => v == null ? "–" : (+v).toFixed(d);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let ws, last = null;
+const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => $("offline").classList.add("hidden");
+  ws.onmessage = e => { last = JSON.parse(e.data); render(last); };
+  ws.onclose = () => { $("offline").classList.remove("hidden"); setTimeout(connect, 1000); };
+  ws.onerror = () => ws.close();
+}
+connect();
+
+let policiesKey = "";
+function render(s) {
+  $("doing").textContent = s.doing;
+  $("volts").textContent = n(s.batteryV, 1); $("tilt").textContent = n(s.imu.tilt, 0);
+  $("keys").textContent = s.keys || "none";
+  $("why").classList.toggle("hidden", !s.stopReason); $("why").textContent = "Stopped: " + s.stopReason;
+  $("note").classList.toggle("hidden", !s.note); $("note").textContent = s.note;
+  $("warnings").innerHTML = s.warnings.map(w => `<div class="banner warn">${esc(w)}</div>`).join("");
+  const running = s.mode === "RUNNING";
+  $("silent").classList.toggle("hidden", !(running && s.silent));
+  // the policy picker (redrawn only when the list changes, so an open picker isn't closed under the finger)
+  const key = s.policies.map(p => p.name + p.golden + p.selected).join("|") + s.canSwitch;
+  if (key !== policiesKey) {
+    policiesKey = key;
+    $("policy").innerHTML = s.policies.map(p => `<option value="${esc(p.name)}" ${p.selected ? "selected" : ""}>${esc(p.title || p.name)}${p.golden === "pass" ? "" : p.golden === "running" ? " (testing…)" : " (can't run)"}</option>`).join("");
+    $("policy").disabled = !s.canSwitch;
+  }
+  const sel = s.policies.find(p => p.selected);
+  $("golden").innerHTML = sel ? `<span class="${sel.golden === "pass" ? "pass" : sel.golden === "running" ? "dim" : "fail"}">golden test ${sel.golden === "pass" ? "passed" : esc(sel.goldenText)}</span>${s.canSwitch ? "" : " · switch while stopped"}` : "";
+  $("stand").disabled = s.standBlockers.length > 0 || running;
+  $("sit").disabled = $("presetSit").disabled = $("presetHind").disabled = s.standBlockers.length > 0 || running;
+  $("center").disabled = running || s.missing.length === 12;
+  $("start").disabled = s.startBlockers.length > 0;
+  $("blockers").innerHTML = (running ? [] : s.startBlockers).map(b => `<li>${esc(b)}</li>`).join("");
+  const run = sel && sel.run;
+  runPkg = !!run;
+  $("runbox").classList.toggle("hidden", !run);
+  if (run) {
+    if (+$("walkSpeed").max !== run.forward) $("walkSpeed").max = run.forward;
+    $("runTop").textContent = n(run.forward, 2) + " m/s";
+    const rx = s.raw[0], ax = s.asked ? s.asked[0] : s.command[0];
+    $("askedX").textContent = n(ax, 2); $("refX").textContent = n(rx, 2);
+    $("gait").textContent = Math.abs(rx) < 1e-9 ? "standing" : Math.abs(rx) <= 0.15 ? "walk" : Math.abs(rx) <= 0.28 ? "trot" : "run";
+    $("easing").classList.toggle("hidden", !(s.ease < 1)); $("easing").textContent = s.ease < 1 ? `easing off: tipping (${Math.round(s.ease * 100)} %)` : "";
+  }
+  $("cmd").textContent = "(" + s.command.map(x => n(x, 2)).join(", ") + ")";
+}
+
+// buttons
+const stop = () => send({ t: "stop" });
+$("stop").onclick = stop;
+$("torque").onclick = () => send({ t: "torque_off" });
+$("stand").onclick = () => send({ t: "stand" });
+$("start").onclick = () => send({ t: "start" });
+$("sit").onclick = () => send({ t: "sit" });
+$("presetSit").onclick = () => send({ t: "preset", name: "sit" });
+$("presetHind").onclick = () => send({ t: "preset", name: "hind" });
+$("center").onclick = () => send({ t: "center" });
+$("policy").onchange = e => send({ t: "select", name: e.target.value });
+
+// Keys held = command, released = zero, sent ten times a second (the robot counts 0.5 s of silence as zero). Each finger is
+// its own: W and Run, or W and Q, can be held together. A finger sliding off its key lets that key go.
+const held = new Map();  // key -> set of pointer ids holding it
+let runPkg = false, runFingers = new Set();
+const keysNow = () => [...held.keys()].join("");
+const runHeld = () => runPkg && runFingers.size > 0;
+const sendKeys = () => send({ t: "keys", k: keysNow(), run: runHeld(), speed: +$("walkSpeed").value });
+const draw = () => {
+  document.querySelectorAll(".pad button").forEach(b => b.classList.toggle("down", held.has(b.dataset.k)));
+  $("runBtn").classList.toggle("down", runHeld());
+};
+const clearKeys = () => { held.clear(); runFingers.clear(); draw(); sendKeys(); };
+setInterval(sendKeys, 100);
+addEventListener("blur", clearKeys);
+addEventListener("pagehide", clearKeys);
+document.addEventListener("visibilitychange", () => { if (document.hidden) clearKeys(); });
+addEventListener("contextmenu", e => e.preventDefault());
+
+function hold(el, on, off) {
+  el.addEventListener("pointerdown", e => { e.preventDefault(); on(e.pointerId); draw(); sendKeys(); awake(); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(ev, e => { if (off(e.pointerId)) { draw(); sendKeys(); } });
+}
+document.querySelectorAll(".pad button").forEach(b => {
+  const k = b.dataset.k;
+  hold(b, id => { if (!held.has(k)) held.set(k, new Set()); held.get(k).add(id); },
+    id => { const f = held.get(k); if (!f || !f.delete(id)) return false; if (!f.size) held.delete(k); return true; });
+});
+hold($("runBtn"), id => runFingers.add(id), id => runFingers.delete(id));
+$("walkSpeed").oninput = () => { $("walkSpeedVal").textContent = (+$("walkSpeed").value).toFixed(2); sendKeys(); };
+
+// Keep the screen on while driving (iOS 16.4+, Android Chrome); without it the screen may dim and the keys let go.
+let lock = null;
+async function awake() {
+  try { if (!lock && navigator.wakeLock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); } } catch (_) {}
+}
+// (a hardware keyboard on the iPad / a phone works too: the same keys)
+addEventListener("keydown", e => {
+  if (e.key === "Escape") { stop(); return; }
+  const k = e.key.toUpperCase();
+  if ("WASDQE".includes(k) && k.length === 1 && !held.has(k)) { held.set(k, new Set(["kb"])); draw(); sendKeys(); }
+});
+addEventListener("keyup", e => { const k = e.key.toUpperCase(); if (held.delete(k)) { draw(); sendKeys(); } });
+</script>
+</body>
+</html>
