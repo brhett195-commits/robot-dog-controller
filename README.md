@@ -17,6 +17,18 @@ when wireless adb keeps dropping it.
 
 Videos of it walking and getting back up after a push are on [rhettbrewer.dev](https://rhettbrewer.dev).
 
+## In simulation
+
+Two of the trained policies side by side in my simulator: a faster one (left) and a steadier one (right).
+
+<img src="media/sim-run-forward.gif" width="640" alt="Simulated robot dog running forward, two policies side by side">
+
+<img src="media/sim-walk-half-speed.gif" width="640" alt="Simulated robot dog walking at half speed, two policies side by side">
+
+<img src="media/sim-turn-left.gif" width="640" alt="Simulated robot dog turning left, two policies side by side">
+
+Running forward, walking at half speed, and turning left.
+
 ## Policies
 
 Each folder in `app/src/main/assets/policies/` is one policy, and the page lists them all: plain walking, walk and
