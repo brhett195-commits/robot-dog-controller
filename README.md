@@ -7,7 +7,7 @@
 
 Walking on hardwood, and getting back up by itself after I push it over.
 
-Android app that walks my robot dog with policies I trained in my own MuJoCo-based simulator. The phone rides on
+Android app that walks my robot dog with policies I trained in my own MuJoCo-based simulator ([showcase](https://github.com/brhett195-commits/rl-robot-sim)). The phone rides on
 the dog: its IMU goes in, the policy (ONNX) runs on the phone, and joint commands go out to 12 ST3215-HS bus servos
 on two Waveshare Bus Servo Adapters (CH343, 1 Mbaud) through a USB-C hub.
 
